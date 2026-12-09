@@ -37,7 +37,7 @@ alias kgn='kubectl get no -o wide'
 alias kgr='kubectl get roles'
 alias kgrb='kubectl get rolebindings'
 alias kgcr='kubectl get clusterroles'
-alias kgrb='kubectl get clusterrolebindings'
+alias kgcrb='kubectl get clusterrolebindings'
 alias kgsa='kubectl get sa'
 
 # edit
@@ -54,7 +54,7 @@ alias kecj='kubectl edit cj'
 alias ker='kubectl edit roles'
 alias kerb='kubectl edit rolebindings'
 alias kecr='kubectl edit clusterroles'
-alias kerb='kubectl edit clusterrolebindings'
+alias kecrb='kubectl edit clusterrolebindings'
 alias kesa='kubectl edit sa'
 
 # describe
@@ -92,7 +92,7 @@ alias kdelj='kubectl delete job'
 alias kdelr='kubectl delete roles'
 alias kdelrb='kubectl delete rolebindings'
 alias kdelcr='kubectl delete clusterroles'
-alias kdelrb='kubectl delete clusterrolebindings'
+alias kdelcrb='kubectl delete clusterrolebindings'
 alias kdelsa='kubectl delete sa'
 
 # mock
@@ -109,7 +109,6 @@ alias kcfgcurrent='kubectl config current-context'
 alias kcfggc='kubectl config get-contexts'
 alias kcfgsc='kubectl config set-context'
 alias kcfguc='kubectl config use-context'
-alias kcfgv='kubectl config view'
 
 # Discover k8s workloads
 # - CLUSTER: The cluster name.

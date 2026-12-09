@@ -98,5 +98,3 @@ function source_if_exists {
 		source "$1"
 	fi
 }
-
-source_if_exists "$BASH_COMMONS/modules/bash-commons/src/log.sh"

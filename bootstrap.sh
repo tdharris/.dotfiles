@@ -52,22 +52,37 @@ function parse_args {
 
 function source_deps {
 	local -r deps_dir="$1"
+	local file
 
 	if [[ ! -d "$deps_dir" ]]; then
 		return 0
 	fi
-	
+
+	if [[ -n "${ZSH_VERSION:-}" ]]; then
+		setopt local_options null_glob
+	else
+		local had_nullglob=0
+		shopt -q nullglob && had_nullglob=1
+		shopt -s nullglob
+	fi
+
 	# Source all shell scripts
-	find "$deps_dir" -maxdepth 1 -name "*.sh" -type f 2>/dev/null | while read -r file; do
+	for file in "$deps_dir"/*.sh; do
+		[[ -f "$file" ]] || continue
 		# shellcheck disable=SC1090
 		source "$file"
 	done
-	
+
 	# Source all aliases files
-	find "$deps_dir" -maxdepth 1 -name "*_aliases" -type f 2>/dev/null | while read -r file; do
+	for file in "$deps_dir"/*_aliases; do
+		[[ -f "$file" ]] || continue
 		# shellcheck disable=SC1090
 		source "$file"
 	done
+
+	if [[ -z "${ZSH_VERSION:-}" && "$had_nullglob" -eq 0 ]]; then
+		shopt -u nullglob
+	fi
 }
 
 function expand_path {

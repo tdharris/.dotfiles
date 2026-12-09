@@ -33,7 +33,7 @@ function git_dir_last_commit_date  {
     done | sort -rn
 }
 
-function gitsync {
+function git_sync {
     local current_dir=$(pwd)
     local target_dir=${1:-"."}
 
