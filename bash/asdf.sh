@@ -188,3 +188,110 @@ function asdf_purge {
   
   echo "✅ Done! '$plugin' has been completely purged."
 }
+
+# List (and optionally uninstall) installed asdf versions that no .tool-versions pins.
+# Pins are read from ~/.tool-versions, ~/.dotfiles and $ASDF_PRUNE_ROOTS (colon-separated, default: ~/dev).
+# Dry-run unless --apply. Note: uninstalling golang also removes that version's GOPATH packages.
+function asdf_prune {
+    local apply=false
+    local keep="${ASDF_PRUNE_KEEP:-2}"
+    local plugins=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --apply)
+                apply=true
+                shift
+                ;;
+            --keep)
+                keep="$2"
+                shift 2
+                ;;
+            -h | --help)
+                cat <<USAGE
+
+Usage: asdf_prune [--keep N] [--apply] [plugin...]
+
+List installed versions not pinned by any .tool-versions file, largest first.
+Never pruned: any version pinned in a .tool-versions file, plus the newest N versions
+of each tool (default: 2, or \$ASDF_PRUNE_KEEP).
+Roots searched recursively: ~/.tool-versions, ~/.dotfiles, \$ASDF_PRUNE_ROOTS (colon-separated, default: ~/dev).
+Plugins pinned to "latest" are skipped. Dry-run unless --apply.
+
+USAGE
+                return 0
+                ;;
+            *)
+                plugins+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    local data="${ASDF_DATA_DIR:-$HOME/.asdf}"
+    # Portable across bash and zsh: no mapfile, read -a, 0-indexed arrays or implicit word splitting
+    local roots=("$HOME/.dotfiles")
+    local root
+    while IFS= read -r root; do
+        [[ -n "$root" ]] && roots+=("$root")
+    done < <(printf '%s\n' "${ASDF_PRUNE_ROOTS:-$HOME/dev}" | tr ':' '\n')
+
+    local -A pinned
+    local file tool vers v key nfiles=0
+    while IFS= read -r file; do
+        nfiles=$((nfiles + 1))
+        while read -r tool vers; do
+            [[ -z "$tool" ]] && continue
+            while read -r v; do
+                [[ -n "$v" ]] && { key="$tool $v"; pinned[$key]=1; }
+            done < <(printf '%s\n' "$vers" | tr -s ' \t' '\n\n')
+        done < <(sed 's/#.*//' "$file")
+    done < <(
+        [[ -f "$HOME/.tool-versions" ]] && echo "$HOME/.tool-versions"
+        find "${roots[@]}" \( -name .git -o -name node_modules -o -name .terraform -o -name .terragrunt-cache \) -prune \
+            -o -name .tool-versions -type f -print 2>/dev/null
+    )
+
+    echo "Scanned ${nfiles} .tool-versions files (${#pinned[@]} distinct pins). Protected from pruning: every pinned version, plus the newest ${keep} per tool."
+
+    local rows=()
+    local tooldir size
+    for tooldir in "$data"/installs/*/; do
+        tooldir="${tooldir%/}"
+        tool="${tooldir##*/}"
+        if [[ ${#plugins[@]} -gt 0 && ! " ${plugins[*]} " == *" $tool "* ]]; then continue; fi
+        key="$tool latest"
+        [[ -n "${pinned[$key]:-}" ]] && continue
+        # Oldest-first, dropping the newest $keep versions from the candidates
+        while read -r v; do
+            [[ -z "$v" ]] && continue
+            key="$tool $v"
+            [[ -n "${pinned[$key]:-}" ]] && continue
+            size="$(du -sm "$tooldir/$v" | cut -f1)"
+            rows+=("$size $tool $v")
+        done < <(find "$tooldir" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | head -n -"$keep")
+    done
+
+    if [[ ${#rows[@]} -eq 0 ]]; then
+        echo "No unpinned versions found."
+        return 0
+    fi
+
+    local sorted total=0
+	echo "Unpinned versions to be pruned:"
+    sorted="$(printf '%s\n' "${rows[@]}" | sort -rn)"
+    while read -r size tool v; do
+        printf '%8s MB  %s %s\n' "$size" "$tool" "$v"
+        total=$((total + size))
+    done <<<"$sorted"
+    printf '%8s MB  reclaimable (%d versions)\n' "$total" "${#rows[@]}"
+
+    if [[ "$apply" != true ]]; then
+        echo "Dry run. Re-run with --apply to uninstall."
+        return 0
+    fi
+
+    while read -r size tool v; do
+        asdf uninstall "$tool" "$v" || log warn "Failed to uninstall $tool $v"
+    done <<<"$sorted"
+}
