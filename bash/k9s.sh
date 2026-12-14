@@ -13,6 +13,7 @@ function env-k9s-assume-iam-role {
 	# Skip if iam_role env var not set or if KUBECONFIG is set
 	if [[ -z "$iam_role" || -n "$KUBECONFIG" ]]; then
 		command k9s "$@"
+		return $?
 	fi
 
 	# Start privileged session if necessary
